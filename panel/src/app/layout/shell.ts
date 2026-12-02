@@ -36,6 +36,8 @@ import type { VersionInfo } from '../core/types';
 import { Brand, CopyButton, Modal, Toasts } from '../ui/ui';
 
 const UPDATE_DISMISSED = 'relayo-sim.update-dismissed';
+/** The sections with pages of their own for each item (/messages/:id, /templates/:ref…). */
+const DETAIL_SECTIONS = new Set(['messages', 'templates']);
 
 @Component({
   selector: 'app-shell',
@@ -338,7 +340,7 @@ export class Shell {
   protected setMode(mode: 'test' | 'live'): void {
     if (mode === this.session.mode()) return;
     this.session.setMode(mode);
-    if (this.router.url.startsWith('/messages/')) void this.router.navigateByUrl('/messages');
+    this.leaveDetail();
   }
 
   /** Hides the notice for this version: the next release shows it again. */
@@ -351,11 +353,20 @@ export class Shell {
     }
   }
 
+  /**
+   * What a detail page shows belongs to one project and mode: after switching either, go to its list. Add a section
+   * here when it gets detail routes.
+   */
+  private leaveDetail(): void {
+    const [, section, child] = this.router.url.split(/[?#]/)[0]!.split('/');
+    if (child && section && DETAIL_SECTIONS.has(section)) void this.router.navigateByUrl(`/${section}`);
+  }
+
   protected async switchTo(id: string): Promise<void> {
     this.menu.set(null);
     if (id === this.project()?.id) return;
     this.session.select(id);
-    if (this.router.url.startsWith('/messages/')) await this.router.navigateByUrl('/messages');
+    this.leaveDetail();
   }
 
   protected openModal(modal: 'create' | 'claim'): void {
