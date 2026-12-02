@@ -1,6 +1,7 @@
 import { BadRequestException, HttpException, Inject, Injectable } from '@nestjs/common';
 import type { ApiKey, Mode, Project } from '../domain.js';
 import { fill, type Variables } from '../templates/templates.js';
+import { TemplateSyntaxError } from '../templates/engine.js';
 import { senderAllowed } from './auth.js';
 import { ScheduledSends } from './scheduled.js';
 import { addressOf, SendingService, type SendAnswer, type SendBody, type SendSmsBody } from './sending.js';
@@ -90,8 +91,13 @@ function withVariables(message: Record<string, unknown>, fields: string[]): Reco
   const variables = (isObject(message.variables) ? message.variables : {}) as Variables;
   const missing = new Set<string>();
   const filled = { ...message };
-  for (const field of fields) {
-    if (typeof message[field] === 'string') filled[field] = fill(message[field], variables, field === 'html', missing);
+  try {
+    for (const field of fields) {
+      if (typeof message[field] === 'string') filled[field] = fill(message[field], variables, field === 'html', missing);
+    }
+  } catch (error) {
+    if (error instanceof TemplateSyntaxError) throw new BadRequestException(error.message);
+    throw error;
   }
   if (missing.size) throw new BadRequestException(`Faltan variables: ${[...missing].join(', ')}`);
   return filled;

@@ -333,7 +333,8 @@ const schemas = {
   },
   TemplateInput: {
     type: 'object',
-    description: '`{{nombre}}` y `{{cliente.nombre}}`; en HTML se escapan salvo `{{{html}}}`. Email: `subject` y `html` o `text`. SMS: `body`.',
+    description: '`{{nombre}}` y `{{cliente.nombre}}`; en HTML se escapan salvo `{{{html}}}`. Partes opcionales con `{{#if condición}}…{{else if otra}}…{{else}}…{{/if}}` y `{{#unless}}`: la condición es un nombre, `not x`, o una comparación (`==`, `!=`, `>`, `>=`, `<`, `<=`) unidas con `and` / `or`; vacío, `0`, `false` y `[]` cuentan como falso, y una variable que falta en una condición es falso, no un error. '
+      + 'Listas con `{{#each pedidos}}{{producto}}{{else}}Sin pedidos{{/each}}`: dentro, `{{this}}`, `{{@index}}`, `{{@number}}`, `{{@first}}`, `{{@last}}` y `{{@key}}` (si es un objeto); los campos del elemento ganan sobre las variables de fuera, y un campo que falta se pide como `pedidos[].producto`. `{{! comentario }}` no sale en el correo. Un bloque mal cerrado se rechaza al guardar (400). Email: `subject` y `html` o `text`. SMS: `body`.',
     properties: {
       alias: { type: 'string' },
       name: { type: 'string' },
