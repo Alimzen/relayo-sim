@@ -626,7 +626,7 @@ pre {
 }
 
 .nav-version {
-  padding: 4px 10px 0;
+  padding: 0 10px 8px;
   font-size: 11.5px;
   color: var(--faint);
 }
@@ -659,6 +659,14 @@ pre {
 
 .nav-link.active svg {
   color: var(--text);
+}
+
+/* The menu is long: on a short window it scrolls inside the sidebar, and the footer (user, version) stays in view. */
+.sidebar nav {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 
 .sidebar-foot {
