@@ -1,19 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { LucideClock, LucideRefreshCw } from '@lucide/angular';
 import { Api } from '../core/api';
-import type { Tone } from '../core/events';
 import { fullDate, timeAgo } from '../core/format';
+import { SCHEDULED_STATUS } from '../core/scheduled-status';
 import type { ScheduledSend } from '../core/types';
 import { Badge, EmptyState, Modal, Toasts } from '../ui/ui';
-
-const STATUS: Record<ScheduledSend['status'], { label: string; tone: Tone }> = {
-  pending: { label: 'Pendiente', tone: 'info' },
-  sending: { label: 'Enviando', tone: 'warning' },
-  sent: { label: 'Enviado', tone: 'good' },
-  failed: { label: 'Falló', tone: 'critical' },
-  canceled: { label: 'Cancelado', tone: 'neutral' },
-};
 
 /** Sends waiting for their time (sendAt), and what happened to the earlier ones. */
 @Component({
@@ -54,9 +46,9 @@ const STATUS: Record<ScheduledSend['status'], { label: string; tone: Tone }> = {
               </thead>
               <tbody>
                 @for (s of rows(); track s.id) {
-                  <tr>
+                  <tr class="clickable" (click)="open(s)" tabindex="0" (keydown.enter)="open(s)">
                     <td class="nowrap" [title]="full(s.sendAt)">
-                      {{ full(s.sendAt) }}
+                      <a class="row-link" [routerLink]="['/scheduled', s.id]" (click)="$event.stopPropagation()">{{ full(s.sendAt) }}</a>
                       <div class="muted small">{{ ago(s.sendAt) }}</div>
                     </td>
                     <td class="cell-main">
@@ -70,10 +62,10 @@ const STATUS: Record<ScheduledSend['status'], { label: string; tone: Tone }> = {
                     <td>
                       <div class="row row-end">
                         @if (s.status === 'pending') {
-                          <button type="button" class="btn btn-sm" (click)="canceling.set(s)">Cancelar</button>
+                          <button type="button" class="btn btn-sm" (click)="$event.stopPropagation(); canceling.set(s)">Cancelar</button>
                         }
                         @if (s.messageId) {
-                          <a class="btn btn-sm" [routerLink]="['/messages', s.messageId]">Ver mensaje</a>
+                          <a class="btn btn-sm" [routerLink]="['/messages', s.messageId]" (click)="$event.stopPropagation()">Ver mensaje</a>
                         }
                       </div>
                     </td>
@@ -98,16 +90,21 @@ const STATUS: Record<ScheduledSend['status'], { label: string; tone: Tone }> = {
 export class ScheduledPage {
   private readonly api = inject(Api);
   private readonly toasts = inject(Toasts);
+  private readonly router = inject(Router);
   protected readonly rows = signal<ScheduledSend[] | null>(null);
   protected readonly filter = signal<'pending' | ''>('pending');
   protected readonly canceling = signal<ScheduledSend | null>(null);
   protected readonly busy = signal(false);
   protected readonly full = (value: string) => fullDate(value);
   protected readonly ago = (value: string) => timeAgo(value);
-  protected readonly status = (s: ScheduledSend) => STATUS[s.status];
+  protected readonly status = (s: ScheduledSend) => SCHEDULED_STATUS[s.status];
 
   constructor() {
     void this.load();
+  }
+
+  protected open(s: ScheduledSend): void {
+    void this.router.navigate(['/scheduled', s.id]);
   }
 
   protected show(filter: 'pending' | ''): void {

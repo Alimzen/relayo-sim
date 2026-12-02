@@ -71,8 +71,18 @@ export const routes: Routes = [
         title: page('Entregabilidad'),
       },
       { path: 'inbox', loadComponent: () => import('./pages/inbox').then((m) => m.InboxPage), title: page('Recibidos') },
+      {
+        path: 'inbox/:id',
+        loadComponent: () => import('./pages/inbox-detail').then((m) => m.InboxDetailPage),
+        title: page('Correo recibido'),
+      },
       { path: 'send', loadComponent: () => import('./pages/compose').then((m) => m.ComposePage), title: page('Enviar') },
       { path: 'scheduled', loadComponent: () => import('./pages/scheduled').then((m) => m.ScheduledPage), title: page('Programados') },
+      {
+        path: 'scheduled/:id',
+        loadComponent: () => import('./pages/scheduled-detail').then((m) => m.ScheduledDetailPage),
+        title: page('Envío programado'),
+      },
       { path: 'templates', loadComponent: () => import('./pages/templates').then((m) => m.TemplatesPage), title: page('Plantillas') },
       // "new" goes before ":ref", or it would be read as the alias of a template.
       {
@@ -135,6 +145,29 @@ export const routes: Routes = [
       },
       { path: 'suppressions', loadComponent: () => import('./pages/suppressions').then((m) => m.SuppressionsPage), title: page('Supresiones') },
       { path: 'webhooks', loadComponent: () => import('./pages/webhooks').then((m) => m.WebhooksPage), title: page('Webhooks') },
+      // "new" goes before ":id", or it would be read as the id of an endpoint.
+      {
+        path: 'webhooks/endpoints/new',
+        loadComponent: () => import('./pages/webhook-endpoint-form').then((m) => m.WebhookEndpointFormPage),
+        canDeactivate: [keepEdits],
+        title: page('Añadir endpoint'),
+      },
+      {
+        path: 'webhooks/endpoints/:id',
+        loadComponent: () => import('./pages/webhook-endpoint-detail').then((m) => m.WebhookEndpointDetailPage),
+        title: page('Endpoint'),
+      },
+      {
+        path: 'webhooks/endpoints/:id/edit',
+        loadComponent: () => import('./pages/webhook-endpoint-form').then((m) => m.WebhookEndpointFormPage),
+        canDeactivate: [keepEdits],
+        title: page('Editar endpoint'),
+      },
+      {
+        path: 'webhooks/deliveries/:id',
+        loadComponent: () => import('./pages/webhook-delivery-detail').then((m) => m.WebhookDeliveryDetailPage),
+        title: page('Entrega del webhook'),
+      },
       { path: 'settings', loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage), title: page('Ajustes') },
       { path: 'activity', loadComponent: () => import('./pages/activity').then((m) => m.ActivityPage), title: page('Actividad') },
       { path: 'team', loadComponent: () => import('./pages/team').then((m) => m.TeamPage), title: page('Equipo') },

@@ -134,6 +134,7 @@ export class Api {
   disableInbound = () => this.call<void>('DELETE', '/v1/project/inbound');
   inboundEmails = (query: { limit?: number; before?: string } = {}) =>
     this.call<{ data: InboundEmail[] }>('GET', `/v1/project/inbound/emails?${toQuery(query)}`).then((r) => r.data);
+  inboundEmail = (id: string) => this.call<InboundEmail>('GET', `/v1/project/inbound/emails/${encodeURIComponent(id)}`);
   deliverability = (query: { by: DeliverabilityGroup; days: number }) =>
     this.call<Deliverability>('GET', `/v1/project/deliverability?${toQuery(query)}`);
   apiRequests = (query: { limit?: number; before?: string; status?: 'failed' } = {}) =>
@@ -169,6 +170,7 @@ export class Api {
   acceptInvite = (token: string) => this.call<{ project: Project; emailVerified: boolean }>('POST', '/v1/invites/accept', { token });
   scheduled = (status?: ScheduledSend['status']) =>
     this.call<{ data: ScheduledSend[] }>('GET', `/v1/scheduled${status ? `?status=${status}` : ''}`).then((r) => r.data);
+  scheduledSend = (id: string) => this.call<ScheduledSend>('GET', `/v1/scheduled/${encodeURIComponent(id)}`);
   cancelScheduled = (id: string) => this.call<void>('DELETE', `/v1/scheduled/${encodeURIComponent(id)}`);
   templates = () => this.call<{ data: Template[] }>('GET', '/v1/project/templates').then((r) => r.data);
   /** By alias or id. */

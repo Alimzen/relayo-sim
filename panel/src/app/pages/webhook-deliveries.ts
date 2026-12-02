@@ -1,18 +1,17 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
 import { LucideRefreshCw, LucideRotateCcw, LucideWebhook } from '@lucide/angular';
 import { Api } from '../core/api';
-import { lookOf, type Tone } from '../core/events';
 import { formatNumber, fullDate, timeAgo } from '../core/format';
-import type { WebhookDelivery, WebhookDeliveryDetail, WebhookEndpoint, WebhookStats } from '../core/types';
+import type { WebhookDelivery, WebhookEndpoint, WebhookStats } from '../core/types';
+import { TRIGGERS, deliveryAnswer, deliveryLook, deliveryTone, hostOf } from '../core/webhook-view';
 import { Badge, EmptyState, Modal, Toasts } from '../ui/ui';
-
-const TRIGGERS: Record<WebhookDelivery['trigger'], string> = { auto: 'Automático', redeliver: 'Reenvío', test: 'Prueba' };
 
 /** Every POST of an event to the project's webhook: what it answered, retries, and redelivery. */
 @Component({
   selector: 'app-webhook-deliveries',
-  imports: [FormsModule, Badge, EmptyState, Modal, LucideRefreshCw, LucideRotateCcw, LucideWebhook],
+  imports: [FormsModule, RouterLink, Badge, EmptyState, Modal, LucideRefreshCw, LucideRotateCcw, LucideWebhook],
   template: `
     <section class="card">
       <header class="card-head">
@@ -68,9 +67,9 @@ const TRIGGERS: Record<WebhookDelivery['trigger'], string> = { auto: 'Automátic
             <tbody>
               @for (d of rows(); track d.id) {
                 <tr class="clickable" (click)="open(d)" tabindex="0" (keydown.enter)="open(d)">
-                  <td class="nowrap" [title]="full(d.createdAt)">{{ ago(d.createdAt) }}</td>
+                  <td class="nowrap" [title]="full(d.createdAt)"><a class="row-link" [routerLink]="['/webhooks/deliveries', d.id]" (click)="$event.stopPropagation()">{{ ago(d.createdAt) }}</a></td>
                   <td>
-                    <app-badge [tone]="lookOf(d).tone">{{ lookOf(d).label }}</app-badge>
+                    <app-badge [tone]="look(d).tone">{{ look(d).label }}</app-badge>
                     <div class="muted small truncate">
                       {{ d.recipient }}
                       @if (d.endpointId) {
@@ -78,7 +77,7 @@ const TRIGGERS: Record<WebhookDelivery['trigger'], string> = { auto: 'Automátic
                       }
                     </div>
                   </td>
-                  <td><app-badge [tone]="answerTone(d)">{{ answer(d) }}</app-badge></td>
+                  <td><app-badge [tone]="tone(d)">{{ answer(d) }}</app-badge></td>
                   <td class="nowrap">
                     @if (d.trigger === 'auto') {
                       {{ d.attempt }} / {{ d.maxAttempts }}
@@ -136,34 +135,6 @@ const TRIGGERS: Record<WebhookDelivery['trigger'], string> = { auto: 'Automátic
       </form>
     </app-modal>
 
-    <app-modal heading="Entrega del webhook" [open]="!!selected()" (closed)="selected.set(null)">
-      @if (selected(); as d) {
-        <dl class="props delivery-props">
-          <div><dt>Evento</dt><dd><app-badge [tone]="lookOf(d).tone">{{ lookOf(d).label }}</app-badge> <code>{{ d.eventId }}</code></dd></div>
-          <div><dt>URL</dt><dd><code>{{ d.url }}</code></dd></div>
-          <div><dt>Respuesta</dt><dd><app-badge [tone]="answerTone(d)">{{ answer(d) }}</app-badge> en {{ format(d.durationMs) }} ms</dd></div>
-          <div><dt>Cuándo</dt><dd>{{ full(d.createdAt) }} · {{ trigger(d) }}@if (d.trigger === 'auto') { (intento {{ d.attempt }} de {{ d.maxAttempts }}) }</dd></div>
-        </dl>
-        @if (d.responseBody) {
-          <p class="label">Cuerpo de la respuesta</p>
-          <pre class="delivery-pre">{{ d.responseBody }}</pre>
-        }
-        @if (detail(); as full) {
-          <p class="label">Evento enviado</p>
-          @if (full.event) {
-            <pre class="delivery-pre">{{ json(full.event) }}</pre>
-          } @else {
-            <p class="muted small">{{ d.trigger === 'test' ? 'Evento de prueba: no se guarda.' : 'El evento ya no existe: se borró con su mensaje al pasar el periodo de retención.' }}</p>
-          }
-        }
-        <div class="modal-actions">
-          <button type="button" class="btn" (click)="selected.set(null)">Cerrar</button>
-          @if (d.trigger !== 'test') {
-            <button type="button" class="btn btn-primary" (click)="redeliver(d)" [disabled]="busy() || !detail()?.event"><svg lucideRotateCcw [size]="14"></svg>Reenviar</button>
-          }
-        </div>
-      }
-    </app-modal>
   `,
 })
 export class WebhookDeliveries {
@@ -171,13 +142,12 @@ export class WebhookDeliveries {
   readonly hasUrl = input(false);
   private readonly api = inject(Api);
   private readonly toasts = inject(Toasts);
+  private readonly router = inject(Router);
   protected readonly rows = signal<WebhookDelivery[] | null>(null);
   protected readonly stats = signal<WebhookStats | null>(null);
   protected readonly failedOnly = signal(false);
   protected readonly more = signal(false);
   protected readonly busy = signal(false);
-  protected readonly selected = signal<WebhookDelivery | null>(null);
-  protected readonly detail = signal<WebhookDeliveryDetail | null>(null);
   protected readonly bulk = signal(false);
   protected readonly endpoints = signal<WebhookEndpoint[]>([]);
   protected bulkHours = 24;
@@ -185,8 +155,11 @@ export class WebhookDeliveries {
   protected readonly format = formatNumber;
   protected readonly ago = (value: string) => timeAgo(value);
   protected readonly full = (value: string) => fullDate(value);
-  protected readonly lookOf = (d: WebhookDelivery): { label: string; tone: Tone } =>
-    d.eventType === 'inbound' ? { label: 'Recibido', tone: 'info' } : lookOf({ type: d.eventType });
+  protected readonly look = deliveryLook;
+  protected readonly answer = deliveryAnswer;
+  protected readonly tone = deliveryTone;
+  protected readonly host = hostOf;
+  protected readonly trigger = (d: WebhookDelivery) => TRIGGERS[d.trigger];
   private static readonly PAGE = 50;
 
   constructor() {
@@ -235,38 +208,8 @@ export class WebhookDeliveries {
     }
   }
 
-  protected async open(d: WebhookDelivery): Promise<void> {
-    this.selected.set(d);
-    this.detail.set(null);
-    try {
-      this.detail.set(await this.api.webhookDelivery(d.id));
-    } catch (error) {
-      this.toasts.error(error);
-    }
-  }
-
-  protected async redeliver(d: WebhookDelivery): Promise<void> {
-    if (this.busy()) return;
-    this.busy.set(true);
-    try {
-      const attempt = await this.api.redeliverWebhook(d.id);
-      if (attempt.ok) this.toasts.show(`Reenviado: tu endpoint respondió ${attempt.statusCode}`);
-      else this.toasts.error(new Error(`El reenvío falló: ${this.answer(attempt)}`));
-      this.selected.set(null);
-      await this.reload();
-    } catch (error) {
-      this.toasts.error(error);
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  protected host(url: string): string {
-    try {
-      return new URL(url).host;
-    } catch {
-      return url;
-    }
+  protected open(d: WebhookDelivery): void {
+    void this.router.navigate(['/webhooks/deliveries', d.id]);
   }
 
   protected openBulk(): void {
@@ -291,22 +234,5 @@ export class WebhookDeliveries {
     } finally {
       this.busy.set(false);
     }
-  }
-
-  protected answer(d: WebhookDelivery): string {
-    return d.statusCode ? `HTTP ${d.statusCode}` : (d.error ?? 'Sin respuesta');
-  }
-
-  protected answerTone(d: WebhookDelivery): Tone {
-    if (d.ok) return 'good';
-    return d.willRetry ? 'warning' : 'critical';
-  }
-
-  protected trigger(d: WebhookDelivery): string {
-    return TRIGGERS[d.trigger];
-  }
-
-  protected json(value: unknown): string {
-    return JSON.stringify(value, null, 2);
   }
 }

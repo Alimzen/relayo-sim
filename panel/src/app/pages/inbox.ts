@@ -1,17 +1,16 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { LucideInbox, LucidePaperclip, LucideRefreshCw } from '@lucide/angular';
 import { Api } from '../core/api';
-import { formatNumber, fullDate, timeAgo } from '../core/format';
+import { fullDate, timeAgo } from '../core/format';
 import { Session } from '../core/session';
 import type { InboundEmail, ProjectInbound } from '../core/types';
-import { EmailPreview } from '../ui/email-preview';
-import { CopyButton, EmptyState, Modal, Toasts } from '../ui/ui';
+import { CopyButton, EmptyState, Toasts } from '../ui/ui';
 
 /** Emails the project receives (replies, mostly): the inbound URL to give the provider, and what arrived. */
 @Component({
   selector: 'app-inbox',
-  imports: [RouterLink, CopyButton, EmptyState, EmailPreview, Modal, LucideInbox, LucidePaperclip, LucideRefreshCw],
+  imports: [RouterLink, CopyButton, EmptyState, LucideInbox, LucidePaperclip, LucideRefreshCw],
   template: `
     <div class="page">
       <header class="page-head">
@@ -81,9 +80,9 @@ import { CopyButton, EmptyState, Modal, Toasts } from '../ui/ui';
                   </thead>
                   <tbody>
                     @for (e of list; track e.id) {
-                      <tr class="clickable" tabindex="0" (click)="selected.set(e)" (keydown.enter)="selected.set(e)">
+                      <tr class="clickable" tabindex="0" (click)="open(e)" (keydown.enter)="open(e)">
                         <td class="cell-main">
-                          {{ e.fromName || e.from }}
+                          <a class="row-link" [routerLink]="['/inbox', e.id]" (click)="$event.stopPropagation()">{{ e.fromName || e.from }}</a>
                           @if (e.fromName) {
                             <div class="muted small">{{ e.from }}</div>
                           }
@@ -126,42 +125,18 @@ import { CopyButton, EmptyState, Modal, Toasts } from '../ui/ui';
       </div>
     </div>
 
-    <app-modal [heading]="selected()?.subject || '(sin asunto)'" [open]="!!selected()" (closed)="selected.set(null)">
-      @if (selected(); as e) {
-        <dl class="props">
-          <div><dt>De</dt><dd>{{ e.fromName ? e.fromName + ' <' + e.from + '>' : e.from }}</dd></div>
-          <div><dt>Para</dt><dd>{{ e.to.join(', ') }}</dd></div>
-          @if (e.cc?.length) {
-            <div><dt>Cc</dt><dd>{{ e.cc!.join(', ') }}</dd></div>
-          }
-          <div><dt>Recibido</dt><dd>{{ full(e.createdAt) }} · {{ format(e.size) }} bytes</dd></div>
-          @if (e.attachments.length) {
-            <div><dt>Adjuntos</dt><dd>{{ attachmentList(e) }}</dd></div>
-          }
-        </dl>
-        @if (e.html) {
-          <app-email-preview [html]="e.html" />
-        } @else {
-          <pre class="delivery-pre">{{ e.text || '(sin texto)' }}</pre>
-        }
-        <div class="modal-actions">
-          <button type="button" class="btn" (click)="selected.set(null)">Cerrar</button>
-        </div>
-      }
-    </app-modal>
   `,
 })
 export class InboxPage {
   private readonly api = inject(Api);
   private readonly session = inject(Session);
   private readonly toasts = inject(Toasts);
+  private readonly router = inject(Router);
   protected readonly admin = computed(() => this.session.project()?.role !== 'member');
   protected readonly config = signal<ProjectInbound | null>(null);
   protected readonly emails = signal<InboundEmail[] | null>(null);
-  protected readonly selected = signal<InboundEmail | null>(null);
   protected readonly more = signal(false);
   protected readonly busy = signal(false);
-  protected readonly format = formatNumber;
   protected readonly ago = (value: string) => timeAgo(value);
   protected readonly full = (value: string) => fullDate(value);
   private static readonly PAGE = 25;
@@ -220,8 +195,8 @@ export class InboxPage {
     });
   }
 
-  protected attachmentList(e: InboundEmail): string {
-    return e.attachments.map((a) => `${a.filename} (${formatNumber(a.size)} bytes)`).join(', ');
+  protected open(e: InboundEmail): void {
+    void this.router.navigate(['/inbox', e.id]);
   }
 
   private async run(action: () => Promise<void>): Promise<void> {

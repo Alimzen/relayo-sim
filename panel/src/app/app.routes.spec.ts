@@ -30,6 +30,19 @@ describe('panel routes', () => {
     }
   });
 
+  it('gives webhook endpoints and deliveries, scheduled sends and received emails their own pages', () => {
+    for (const path of ['webhooks/endpoints/new', 'webhooks/endpoints/:id', 'webhooks/endpoints/:id/edit', 'webhooks/deliveries/:id', 'scheduled/:id', 'inbox/:id']) {
+      expect(paths, path).toContain(path);
+    }
+    expect(paths.indexOf('webhooks/endpoints/new')).toBeLessThan(paths.indexOf('webhooks/endpoints/:id'));
+  });
+
+  it('asks before leaving an endpoint form with unsaved changes', () => {
+    for (const path of ['webhooks/endpoints/new', 'webhooks/endpoints/:id/edit']) {
+      expect(inShell.find((r) => r.path === path)?.canDeactivate?.length, path).toBe(1);
+    }
+  });
+
   it('keeps the existing detail route of messages', () => {
     expect(paths).toContain('messages/:id');
   });
