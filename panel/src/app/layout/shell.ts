@@ -157,13 +157,14 @@ const UPDATE_DISMISSED = 'relayo-sim.update-dismissed';
           @if (session.user()?.admin) {
             <p class="nav-section">Plataforma</p>
             <a class="nav-link" routerLink="/admin" routerLinkActive="active"><svg lucideShieldCheck [size]="16"></svg>Administración</a>
-            @if (version(); as info) {
-              <p class="nav-version" [attr.title]="info.commit ? 'Commit ' + info.commit.slice(0, 7) : null">Relayo Sim v{{ info.current }}</p>
-            }
           }
         </nav>
 
         <div class="sidebar-foot user-button">
+          <!-- In the pinned footer, not in the menu: the menu can scroll out of sight on a short window. -->
+          @if (session.user()?.admin && version(); as info) {
+            <p class="nav-version" [attr.title]="info.commit ? 'Commit ' + info.commit.slice(0, 7) : null">Relayo Sim v{{ info.current }}</p>
+          }
           <button
             type="button"
             class="user-trigger"
