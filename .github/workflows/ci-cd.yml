@@ -101,7 +101,7 @@ jobs:
 
       # Layers are cached between runs: unchanged dependencies and panel are not rebuilt.
       - name: Build and push the image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
