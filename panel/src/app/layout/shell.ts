@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import {
   LucideChevronsUpDown,
   LucideClock,
+  LucideDownload,
   LucideFileText,
   LucideFlaskConical,
   LucideKeyRound,
@@ -31,7 +32,10 @@ import {
 import { Api } from '../core/api';
 import { initials } from '../core/format';
 import { Session } from '../core/session';
+import type { VersionInfo } from '../core/types';
 import { Brand, CopyButton, Modal, Toasts } from '../ui/ui';
+
+const UPDATE_DISMISSED = 'relayo-sim.update-dismissed';
 
 @Component({
   selector: 'app-shell',
@@ -45,6 +49,7 @@ import { Brand, CopyButton, Modal, Toasts } from '../ui/ui';
     CopyButton,
     LucideChevronsUpDown,
     LucideClock,
+    LucideDownload,
     LucideFileText,
     LucideFlaskConical,
     LucideKeyRound,
@@ -183,6 +188,16 @@ import { Brand, CopyButton, Modal, Toasts } from '../ui/ui';
           <button type="button" class="icon-button" (click)="drawer.set(true)" aria-label="Abrir menú"><svg lucideMenu [size]="18"></svg></button>
           <app-brand />
         </header>
+        @if (update(); as news) {
+          <div class="update-banner" role="status">
+            <svg lucideDownload [size]="14"></svg>
+            <span>
+              Hay una versión nueva de Relayo Sim: <strong>v{{ news.latest!.version }}</strong> (tienes v{{ news.current }}).
+            </span>
+            <a class="link-button" [href]="news.latest!.url" target="_blank" rel="noopener noreferrer">Ver novedades</a>
+            <button type="button" class="link-button" (click)="dismissUpdate(news.latest!.version)">Ocultar</button>
+          </div>
+        }
         @if (session.user() && !session.user()!.emailVerified) {
           <div class="verify-banner" role="status">
             <svg lucideMail [size]="14"></svg>
@@ -280,8 +295,17 @@ export class Shell {
   protected readonly created = signal<string | null>(null);
   protected newName = '';
   protected claimKey = '';
+  private readonly version = signal<VersionInfo | null>(null);
+  private readonly dismissed = signal(readDismissed());
+  /** For platform admins: a newer release than the one running, until they hide that one. */
+  protected readonly update = computed(() => {
+    const info = this.version();
+    return info?.updateAvailable && info.latest && info.latest.version !== this.dismissed() ? info : null;
+  });
 
   constructor() {
+    // Only platform admins can update the installation, and only they are asked. A failed check is not worth a message.
+    if (this.session.user()?.admin) this.api.version().then((info) => this.version.set(info), () => undefined);
     this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) {
         this.drawer.set(false);
@@ -310,6 +334,16 @@ export class Shell {
     if (mode === this.session.mode()) return;
     this.session.setMode(mode);
     if (this.router.url.startsWith('/messages/')) void this.router.navigateByUrl('/messages');
+  }
+
+  /** Hides the notice for this version: the next release shows it again. */
+  protected dismissUpdate(version: string): void {
+    this.dismissed.set(version);
+    try {
+      localStorage.setItem(UPDATE_DISMISSED, version);
+    } catch {
+      // storage unavailable: hidden until reload
+    }
   }
 
   protected async switchTo(id: string): Promise<void> {
@@ -379,5 +413,13 @@ export class Shell {
     } finally {
       this.busy.set(false);
     }
+  }
+}
+
+function readDismissed(): string | null {
+  try {
+    return localStorage.getItem(UPDATE_DISMISSED);
+  } catch {
+    return null;
   }
 }

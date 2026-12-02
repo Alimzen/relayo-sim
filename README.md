@@ -211,6 +211,7 @@ ADMIN_TOKEN=dev DATABASE_URL=postgres://relayo:relayo@localhost:5433/relayo_sim 
 | `MONTHLY_MESSAGE_LIMIT` / `MESSAGES_PER_MINUTE` | 0 / 0 | Límites por proyecto (`0` = sin límite). Al pasarlos: HTTP 429; SMTP 452 (mes) o 421 (ritmo) |
 | `LIVE_MONTHLY_MESSAGE_LIMIT` | 0 | Envíos reales por proyecto y mes, contados aparte de los simulados (`0` = sin límite) |
 | `ADMIN_EMAILS` | — | Emails (separados por comas) de quienes revisan el envío de Relayo en el panel; deben estar confirmados |
+| `UPDATE_CHECK` / `UPDATE_REPO` | `true` / `Alimzen/relayo-sim` | Cada pocas horas la instancia pregunta a GitHub cuál es la última release, y el panel avisa a los administradores si es más nueva que la instalada. Solo sale la versión en uso. `false` lo desactiva; `UPDATE_REPO` (`dueño/nombre`) sigue las releases de tu fork |
 | `PUBLIC_URL` | `http://localhost:PORT` | Dirección pública: enlaces de los correos (recuperar contraseña, bajas, seguimiento) y URLs de entrada |
 | `TERMS_URL` / `PRIVACY_URL` | — | Términos y política de privacidad, enlazados en el registro. Sin ellos, el registro no muestra enlaces |
 | `SITE_DIR` | `./site` | Sitio web propio servido en `/` (ver `site/README.md`) |
@@ -275,6 +276,20 @@ paquete es privado), Traefik pone el HTTPS y hay que configurar:
 - PostgreSQL y Redis como servicios de Dokploy, con sus copias de seguridad. En `DATABASE_URL` y `REDIS_URL` va la
   **Internal Connection URL** de cada servicio (host = nombre del servicio, puertos 5432 y 6379), no la IP pública con
   el puerto externo: desde el contenedor esa ruta suele estar cortada y la conexión caduca.
+
+### Versiones y avisos de actualización
+
+La versión es la de `package.json` (semver) y `/health` la devuelve junto al commit. Cada release es un tag `vX.Y.Z` con
+sus notas en [GitHub](https://github.com/Alimzen/relayo-sim/releases). Mientras `UPDATE_CHECK` no sea `false`, la
+instancia consulta la última release (al arrancar y cada 6 horas), y quien está en `ADMIN_EMAILS` ve en el
+panel «Hay una versión nueva de Relayo Sim», con un enlace a las novedades; se puede ocultar y vuelve a salir con la
+siguiente. También queda una línea en el log al detectarla, y `GET /v1/admin/version` devuelve el estado. Las
+pre-releases (`v1.4.0-rc.1`) y los borradores no se ofrecen. Si GitHub no responde, no pasa nada: se conserva lo último
+que se supo.
+
+Para publicar una versión (mantenedores): subir `version` en `package.json` con una PR y, una vez fusionada, etiquetar
+la fusión con `git tag v1.4.0 && git push origin v1.4.0`. `.github/workflows/release.yml` comprueba que el tag coincide
+con `package.json` y que está en `main`, y crea la release con sus notas.
 
 Para actualizar: `git pull && docker compose up -d --build`. Las migraciones de PostgreSQL se aplican solas al
 arrancar. Restaurar una copia: `gunzip -c backups/<fichero>.sql.gz | docker compose exec -T postgres psql -U relayo relayo_sim`.

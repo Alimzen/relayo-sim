@@ -1,0 +1,42 @@
+name: Release
+
+# Pushing a tag vX.Y.Z publishes the GitHub release that installations look for to show "new version available".
+# Bump "version" in package.json first (in a pull request), then tag the merge commit:
+#   git tag v1.4.0 && git push origin v1.4.0
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag
+        run: |
+          declared=$(jq -r .version package.json)
+          if [ "${GITHUB_REF_NAME#v}" != "$declared" ]; then
+            echo "::error title=Version::The tag is $GITHUB_REF_NAME but package.json says $declared. Bump it in a pull request and tag the merge commit."
+            exit 1
+          fi
+          # Only what is in main is released.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error title=Branch::$GITHUB_REF_NAME is not on main. Merge the pull request first, then tag the merge commit."
+            exit 1
+          fi
+
+      # A tag with a suffix (v1.4.0-rc.1) is a pre-release: installations do not offer it as an update.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes $flags

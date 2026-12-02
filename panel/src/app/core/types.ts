@@ -71,6 +71,17 @@ export interface Template {
   updatedAt: string;
 }
 
+/** The version running and, when GitHub has a newer release, which one (platform admins). */
+export interface VersionInfo {
+  current: string;
+  commit?: string;
+  /** Whether this installation asks GitHub for new releases. */
+  checking: boolean;
+  latest?: { version: string; url: string; publishedAt?: string; notes?: string };
+  updateAvailable: boolean;
+  checkedAt?: string;
+}
+
 export interface TemplatePreview {
   rendered: { subject?: string; html?: string; text?: string; body?: string };
   missing: string[];
