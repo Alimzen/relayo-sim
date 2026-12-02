@@ -1194,6 +1194,29 @@ const paths = {
       },
     },
   },
+  '/v1/admin/version': {
+    get: {
+      tags: ['Operadores'],
+      summary: 'Versión en marcha y versión nueva',
+      operationId: 'adminVersion',
+      description:
+        'La versión instalada y, si la instalación consulta las releases de GitHub (`UPDATE_CHECK`, por defecto sí), la última publicada. `updateAvailable` es verdadero cuando esa es más nueva: el panel lo avisa a los administradores. Solo viaja a GitHub la versión en un `User-Agent` genérico.',
+      security: [{ adminToken: [] }],
+      responses: {
+        200: ok('La versión.', {
+          type: 'object',
+          properties: {
+            current: { type: 'string', example: '0.1.0' },
+            commit: { type: 'string' },
+            checking: { type: 'boolean', description: 'Si esta instalación consulta GitHub.' },
+            latest: { type: 'object', properties: { version: { type: 'string' }, url: { type: 'string' }, publishedAt: { type: 'string', format: 'date-time' }, notes: { type: 'string' } } },
+            updateAvailable: { type: 'boolean' },
+            checkedAt: { type: 'string', format: 'date-time' },
+          },
+        }),
+      },
+    },
+  },
   '/v1/admin/managed': {
     get: {
       tags: ['Operadores'],
@@ -1222,7 +1245,7 @@ const paths = {
       description: '200 si PostgreSQL y Redis responden, 503 si no (`checks` dice cuál). Para monitores de disponibilidad.',
       security: [],
       responses: {
-        200: ok('Todo responde.', { type: 'object', properties: { ok: { type: 'boolean' }, checks: { type: 'object' }, commit: { type: 'string' } } }),
+        200: ok('Todo responde.', { type: 'object', properties: { ok: { type: 'boolean' }, checks: { type: 'object' }, version: { type: 'string', description: 'La versión en marcha (`1.4.0`).' }, commit: { type: 'string' } } }),
         503: { description: 'Alguna dependencia no responde.' },
       },
     },

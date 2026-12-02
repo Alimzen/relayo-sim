@@ -24,6 +24,11 @@ export interface SimConfig {
   retentionDays?: number;
   /** Per project. 0 means no limit. Live (real) messages have their own monthly limit. */
   limits?: { monthlyMessages: number; messagesPerMinute: number; liveMonthlyMessages?: number };
+  /**
+   * GitHub repository (`owner/name`) whose releases are checked for a new version, shown to platform admins.
+   * Absent when the check is off (`UPDATE_CHECK=false`).
+   */
+  updateRepo?: string;
   /** Public address of the panel, for links in emails (password reset). */
   publicUrl?: string;
   /** Where the sign-up form links to the terms of service and the privacy policy. Without them, no links. */
@@ -79,6 +84,11 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): SimConfig {
     },
     publicUrl: (env.PUBLIC_URL ?? `http://localhost:${number(env.PORT, 3000)}`).replace(/\/+$/, ''),
   };
+  if (!['false', 'off', '0'].includes((env.UPDATE_CHECK ?? '').trim().toLowerCase())) {
+    const repo = env.UPDATE_REPO?.trim() || 'Alimzen/relayo-sim';
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('UPDATE_REPO must look like owner/name, for example Alimzen/relayo-sim');
+    config.updateRepo = repo;
+  }
   if (env.SECRETS_KEY) config.secretsKey = env.SECRETS_KEY;
   // Development only, and never over a key that was given.
   else if (env.NODE_ENV !== 'production') config.secretsKey = 'relayo-development-only-insecure-key';

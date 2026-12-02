@@ -9,6 +9,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import { AppModule } from './app.module.js';
 import { configFromEnv, type SimConfig } from './config.js';
+import { VERSION } from './updates/updates.js';
 
 const logger = new Logger('RelayoSim');
 
@@ -121,8 +122,8 @@ async function bootstrap(): Promise<void> {
 /** What is running and how it is configured, without secrets: the first thing to read in the deploy logs. */
 function logStartup(config: SimConfig, url: string, panelDir: string | undefined): void {
   const limits = config.limits;
-  logger.log(`HTTP API on ${url}${process.env.GIT_SHA ? ` · commit ${process.env.GIT_SHA.slice(0, 7)}` : ''}`);
-  logger.log(`Panel: ${panelDir ?? 'not built (cd panel && pnpm build)'}`);
+  logger.log(`HTTP API on ${url} · version ${VERSION}${process.env.GIT_SHA ? ` · commit ${process.env.GIT_SHA.slice(0, 7)}` : ''}`);
+  logger.log(`Panel: ${panelDir ?? 'not built (cd panel && pnpm build)'} · new-version check ${config.updateRepo ? `on (github.com/${config.updateRepo}, UPDATE_CHECK=false turns it off)` : 'off'}`);
   logger.log(`Storage: ${config.databaseUrl ? 'PostgreSQL' : 'memory'} · Queues: ${config.redisUrl ? 'BullMQ' : 'in-process'} · time scale ${config.timeScale}`);
   logger.log(
     `Public URL ${config.publicUrl ?? '-'} · retention ${config.retentionDays ? `${config.retentionDays} days` : 'forever'}` +

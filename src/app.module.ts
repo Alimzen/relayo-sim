@@ -19,6 +19,8 @@ import { InboundService } from './inbound/inbound.js';
 import { LinkSigner } from './live/links.js';
 import { DeliverabilityAlerts } from './analytics/deliverability.js';
 import { IncidentsController, StatusController } from './api/status.js';
+import { VersionController } from './api/version.js';
+import { UpdateChecker } from './updates/updates.js';
 import { canConnect, StatusService } from './status/status.js';
 import { BatchSends } from './api/batch.js';
 import {
@@ -196,6 +198,7 @@ export class AppModule {
         TrackingController,
         StatusController,
         IncidentsController,
+        VersionController,
         InboundEmailController,
         ProjectInboundController,
         WebhookDeliveriesController,
@@ -255,6 +258,10 @@ export class AppModule {
           useFactory: (store: SimStore, accounts: AccountsService) =>
             new TeamService(store, (mail) => accounts.deliver(mail), config.publicUrl ?? `http://localhost:${config.httpPort}`),
           inject: [SIM_STORE, AccountsService],
+        },
+        {
+          provide: UpdateChecker,
+          useFactory: () => new UpdateChecker({ ...(config.updateRepo && { repo: config.updateRepo }), ...(process.env.GIT_SHA && { commit: process.env.GIT_SHA }) }),
         },
         ScheduledSends,
         ActivityLog,

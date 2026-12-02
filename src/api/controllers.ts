@@ -26,6 +26,7 @@ import { readAttachment, readContent } from '../capture/capture.js';
 import type { ApiKey, WebhookEndpoint, Mode, Project, ProjectLimits, ProjectRole, User, ScheduledSend, SimEvent, Template, WebhookAttempt } from '../domain.js';
 import { ScheduledSends } from './scheduled.js';
 import { TemplatesService, variablesOf as templateVariables } from '../templates/templates.js';
+import { VERSION } from '../updates/updates.js';
 import { attemptRecord, attemptWebhook, recordAttempt, WEBHOOK_EVENT_TYPES, webhookBody, type WebhookPayload, type WebhookTarget } from '../webhooks/webhooks.js';
 import { inboundPayload } from '../inbound/inbound.js';
 import { SCENARIOS } from '../scenarios/catalog.js';
@@ -962,15 +963,15 @@ export class HealthController {
   constructor(@Inject(INFRASTRUCTURE) private readonly infra: Infrastructure) {}
 
   /**
-   * 200 when PostgreSQL and Redis (if used) answer, 503 otherwise: point uptime monitors here. `commit` is the
-   * build's git commit (GIT_SHA), so a deploy can tell when the new version is live.
+   * 200 when PostgreSQL and Redis (if used) answer, 503 otherwise: point uptime monitors here. `version` is the
+   * release running, and `commit` the build's git commit (GIT_SHA), so a deploy can tell when the new one is live.
    */
   @Get('health')
   async health(@Res({ passthrough: true }) res: Response) {
     const checks = await this.infra.check();
     const ok = Object.values(checks).every((c) => c === 'ok');
     if (!ok) res.status(503);
-    return { ok, checks, ...(process.env.GIT_SHA && { commit: process.env.GIT_SHA }) };
+    return { ok, checks, version: VERSION, ...(process.env.GIT_SHA && { commit: process.env.GIT_SHA }) };
   }
 
   /** The process answers: for container health checks, which should not restart it over a database outage. */

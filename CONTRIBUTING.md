@@ -40,6 +40,12 @@ Para probar también contra PostgreSQL y Redis reales: `docker compose up -d` y 
 - Al contribuir aceptas que tu aportación se publique bajo la licencia del proyecto, la
   [GNU AGPL-3.0](LICENSE).
 
+## Versiones
+
+La versión es la de `package.json`, en semver, y la release es un tag `vX.Y.Z`: las instalaciones la consultan para
+avisar a sus administradores. Quien mantiene el proyecto la publica subiendo `version` en una PR y etiquetando después
+la fusión en `main`; ver «Versiones y avisos de actualización» en el [README](README.md#versiones-y-avisos-de-actualización).
+
 ## Código de conducta
 
 Este proyecto sigue el [código de conducta](CODE_OF_CONDUCT.md). Al participar te comprometes a respetarlo.
