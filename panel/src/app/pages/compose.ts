@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LucideSend, LucideZap } from '@lucide/angular';
@@ -135,6 +135,8 @@ export class ComposePage {
   private readonly router = inject(Router);
   private readonly toasts = inject(Toasts);
   protected readonly live = computed(() => this.session.mode() === 'live');
+  /** `?template=alias`: arrives from a template's page with it already chosen. */
+  readonly preset = input<string>('', { alias: 'template' });
   protected readonly channel = signal<Channel>('email');
   protected readonly busy = signal(false);
   protected from = '';
@@ -161,10 +163,21 @@ export class ComposePage {
       (list) => this.allTemplates.set(list),
       () => undefined,
     );
-    // Each channel has its own templates.
+    // Each channel has its own templates: switching channel drops the chosen one, unless it belongs to the new channel.
     effect(() => {
       this.channel();
-      untracked(() => (this.template = ''));
+      untracked(() => {
+        if (!this.ownTemplates().some((t) => t.alias === this.template)) this.template = '';
+      });
+    });
+    effect(() => {
+      const wanted = this.allTemplates().find((t) => t.alias === this.preset());
+      if (!wanted) return;
+      untracked(() => {
+        this.channel.set(wanted.channel);
+        this.template = wanted.alias;
+        this.pickTemplate(wanted.alias);
+      });
     });
   }
 

@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Router, type CanActivateFn, type Routes } from '@angular/router';
+import { Router, type CanActivateFn, type CanDeactivateFn, type Routes } from '@angular/router';
 import { Session } from './core/session';
 
 const signedIn: CanActivateFn = async (_route, state) => {
@@ -15,6 +15,9 @@ const signedOut: CanActivateFn = async () => {
 };
 
 const page = (title: string) => `${title} · Relayo Sim`;
+
+/** An editor page decides whether it can be left: with unsaved edits it asks first (it has `canLeave()`). */
+const keepEdits: CanDeactivateFn<{ canLeave?: () => boolean }> = (editor) => editor.canLeave?.() ?? true;
 
 export const routes: Routes = [
   {
@@ -71,10 +74,65 @@ export const routes: Routes = [
       { path: 'send', loadComponent: () => import('./pages/compose').then((m) => m.ComposePage), title: page('Enviar') },
       { path: 'scheduled', loadComponent: () => import('./pages/scheduled').then((m) => m.ScheduledPage), title: page('Programados') },
       { path: 'templates', loadComponent: () => import('./pages/templates').then((m) => m.TemplatesPage), title: page('Plantillas') },
+      // "new" goes before ":ref", or it would be read as the alias of a template.
+      {
+        path: 'templates/new',
+        loadComponent: () => import('./pages/template-editor').then((m) => m.TemplateEditorPage),
+        canDeactivate: [keepEdits],
+        title: page('Nueva plantilla'),
+      },
+      {
+        path: 'templates/:ref',
+        loadComponent: () => import('./pages/template-detail').then((m) => m.TemplateDetailPage),
+        title: page('Plantilla'),
+      },
+      {
+        path: 'templates/:ref/edit',
+        loadComponent: () => import('./pages/template-editor').then((m) => m.TemplateEditorPage),
+        canDeactivate: [keepEdits],
+        title: page('Editar plantilla'),
+      },
       { path: 'scenarios', loadComponent: () => import('./pages/scenarios').then((m) => m.ScenariosPage), title: page('Escenarios') },
       { path: 'keys', loadComponent: () => import('./pages/keys').then((m) => m.KeysPage), title: page('Claves de API') },
+      {
+        path: 'keys/new',
+        loadComponent: () => import('./pages/key-create').then((m) => m.KeyCreatePage),
+        title: page('Nueva clave'),
+      },
+      {
+        path: 'keys/:id',
+        loadComponent: () => import('./pages/key-detail').then((m) => m.KeyDetailPage),
+        title: page('Clave'),
+      },
       { path: 'connections', loadComponent: () => import('./pages/connections').then((m) => m.ConnectionsPage), title: page('Conexiones') },
+      {
+        path: 'connections/new',
+        loadComponent: () => import('./pages/connection-form').then((m) => m.ConnectionFormPage),
+        canDeactivate: [keepEdits],
+        title: page('Añadir conexión'),
+      },
+      {
+        path: 'connections/:id',
+        loadComponent: () => import('./pages/connection-detail').then((m) => m.ConnectionDetailPage),
+        title: page('Conexión'),
+      },
+      {
+        path: 'connections/:id/edit',
+        loadComponent: () => import('./pages/connection-form').then((m) => m.ConnectionFormPage),
+        canDeactivate: [keepEdits],
+        title: page('Editar conexión'),
+      },
       { path: 'domains', loadComponent: () => import('./pages/domains').then((m) => m.DomainsPage), title: page('Dominios') },
+      {
+        path: 'domains/new',
+        loadComponent: () => import('./pages/domain-add').then((m) => m.DomainAddPage),
+        title: page('Añadir dominio'),
+      },
+      {
+        path: 'domains/:id',
+        loadComponent: () => import('./pages/domain-detail').then((m) => m.DomainDetailPage),
+        title: page('Dominio'),
+      },
       { path: 'suppressions', loadComponent: () => import('./pages/suppressions').then((m) => m.SuppressionsPage), title: page('Supresiones') },
       { path: 'webhooks', loadComponent: () => import('./pages/webhooks').then((m) => m.WebhooksPage), title: page('Webhooks') },
       { path: 'settings', loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage), title: page('Ajustes') },
