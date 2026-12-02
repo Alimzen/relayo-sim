@@ -36,8 +36,8 @@ import type { VersionInfo } from '../core/types';
 import { Brand, CopyButton, Modal, Toasts } from '../ui/ui';
 
 const UPDATE_DISMISSED = 'relayo-sim.update-dismissed';
-/** The sections with pages of their own for each item (/messages/:id, /templates/:ref…). */
-const DETAIL_SECTIONS = new Set(['messages', 'templates']);
+/** The sections with pages of their own for each item (/messages/:id, /templates/:ref, /keys/:id…). */
+const DETAIL_SECTIONS = new Set(['messages', 'templates', 'keys', 'connections', 'domains']);
 
 @Component({
   selector: 'app-shell',

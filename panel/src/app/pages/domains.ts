@@ -1,17 +1,14 @@
 import { Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { LucideGlobe, LucidePlus, LucideRefreshCw, LucideTrash } from '@lucide/angular';
+import { Router, RouterLink } from '@angular/router';
+import { LucideGlobe, LucidePlus } from '@lucide/angular';
 import { Api } from '../core/api';
 import { timeAgo } from '../core/format';
 import type { SendingDomain } from '../core/types';
-import { Badge, CopyButton, EmptyState, Modal, Toasts } from '../ui/ui';
-
-const PURPOSE: Record<string, string> = { dkim: 'DKIM', spf: 'SPF', dmarc: 'DMARC' };
+import { Badge, EmptyState, Toasts } from '../ui/ui';
 
 @Component({
   selector: 'app-domains',
-  imports: [FormsModule, RouterLink, Badge, CopyButton, EmptyState, Modal, LucideGlobe, LucidePlus, LucideRefreshCw, LucideTrash],
+  imports: [RouterLink, Badge, EmptyState, LucideGlobe, LucidePlus],
   template: `
     <div class="page">
       <header class="page-head">
@@ -22,6 +19,9 @@ const PURPOSE: Record<string, string> = { dkim: 'DKIM', spf: 'SPF', dmarc: 'DMAR
             demuestras con unos registros DNS.
           </p>
         </div>
+        @if (available() !== false) {
+          <a class="btn btn-primary" routerLink="/domains/new"><svg lucidePlus [size]="15"></svg>Añadir dominio</a>
+        }
       </header>
 
       @if (available() === false) {
@@ -56,11 +56,6 @@ const PURPOSE: Record<string, string> = { dkim: 'DKIM', spf: 'SPF', dmarc: 'DMAR
               </div>
             }
           }
-          <form class="card card-pad row domain-add" (ngSubmit)="add()">
-            <input class="input" name="domain" [(ngModel)]="domain" placeholder="tudominio.com" aria-label="Dominio" />
-            <button type="submit" class="btn btn-primary" [disabled]="busy() || !domain.trim()"><svg lucidePlus [size]="15"></svg>Añadir dominio</button>
-          </form>
-
           @if (domains() === null) {
             <div class="card card-pad stack"><div class="skeleton"></div></div>
           } @else if (domains()!.length === 0) {
@@ -70,89 +65,52 @@ const PURPOSE: Record<string, string> = { dkim: 'DKIM', spf: 'SPF', dmarc: 'DMAR
                 Añade el dominio desde el que envías (el de tu dirección de remitente) y publica sus registros DNS.
               </app-empty>
             </div>
-          }
-
-          @for (d of domains(); track d.id) {
+          } @else {
             <section class="card">
-              <header class="card-head">
-                <div class="row">
-                  <h2>{{ d.domain }}</h2>
-                  <app-badge [tone]="d.verified ? 'good' : 'warning'">{{ d.verified ? 'Verificado' : 'Pendiente' }}</app-badge>
-                </div>
-                <div class="row">
-                  <button type="button" class="btn btn-sm" (click)="verify(d)" [disabled]="busy()"><svg lucideRefreshCw [size]="14"></svg>Comprobar DNS</button>
-                  <button type="button" class="icon-button" (click)="removing.set(d)" [attr.aria-label]="'Eliminar ' + d.domain" title="Eliminar">
-                    <svg lucideTrash [size]="15"></svg>
-                  </button>
-                </div>
-              </header>
               <div class="table-wrap">
-                <table class="table records">
+                <table class="table">
                   <thead>
-                    <tr>
-                      <th>Registro</th>
-                      <th>Tipo</th>
-                      <th>Nombre</th>
-                      <th>Valor</th>
-                      <th>Estado</th>
-                    </tr>
+                    <tr><th>Dominio</th><th>Estado</th><th>Registros</th><th class="hide-sm">Comprobado</th></tr>
                   </thead>
                   <tbody>
-                    @for (r of d.records; track r.purpose) {
-                      <tr>
-                        <td class="cell-main">{{ purpose(r.purpose) }}@if (!r.required) {<span class="muted"> (recomendado)</span>}</td>
-                        <td class="mono">{{ r.type }}</td>
-                        <td><div class="row"><code class="truncate">{{ r.host }}</code><app-copy [value]="r.host" label="Copiar nombre" /></div></td>
-                        <td><div class="row"><code class="truncate record-value">{{ r.value }}</code><app-copy [value]="r.value" label="Copiar valor" /></div></td>
-                        <td><app-badge [tone]="r.ok ? 'good' : r.required ? 'warning' : 'neutral'">{{ r.ok ? 'Encontrado' : 'No encontrado' }}</app-badge></td>
+                    @for (d of domains(); track d.id) {
+                      <tr class="clickable" (click)="open(d)" tabindex="0" (keydown.enter)="open(d)">
+                        <td class="cell-main"><a class="row-link" [routerLink]="['/domains', d.id]" (click)="$event.stopPropagation()">{{ d.domain }}</a></td>
+                        <td><app-badge [tone]="d.verified ? 'good' : 'warning'">{{ d.verified ? 'Verificado' : 'Pendiente' }}</app-badge></td>
+                        <td class="muted small">{{ found(d) }} de {{ d.records.length }} encontrados</td>
+                        <td class="hide-sm muted nowrap">{{ d.lastCheckedAt ? ago(d.lastCheckedAt) : 'Nunca' }}</td>
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
-              <footer class="card-foot">
-                <span class="muted small">
-                  @if (d.relay; as relay) {
-                    {{ relay.name }}: {{ relay.verified ? 'acepta el dominio.' : 'pendiente; lo comprueba con el mismo registro DKIM, unos minutos después de publicarlo.' }}
-                  }
-                  @if (d.lastCheckedAt) {
-                    Comprobado {{ ago(d.lastCheckedAt) }}.
-                  }
-                  Si ya tienes un registro SPF, añade el <code>include:</code> al existente en vez de crear otro.
-                </span>
-              </footer>
             </section>
           }
         </div>
       }
     </div>
-
-    <app-modal heading="Eliminar dominio" [open]="!!removing()" (closed)="removing.set(null)">
-      <p class="text-2">El envío de Relayo dejará de aceptar remitentes de <strong>{{ removing()?.domain }}</strong>.</p>
-      <div class="modal-actions">
-        <button type="button" class="btn" (click)="removing.set(null)">Cancelar</button>
-        <button type="button" class="btn btn-danger" (click)="remove()" [disabled]="busy()">Eliminar</button>
-      </div>
-    </app-modal>
   `,
 })
 export class DomainsPage {
   private readonly api = inject(Api);
   private readonly toasts = inject(Toasts);
+  private readonly router = inject(Router);
   protected readonly domains = signal<SendingDomain[] | null>(null);
   protected readonly available = signal<boolean | null>(null);
   protected readonly access = signal<'requested' | 'approved' | 'denied' | null>(null);
-  protected readonly removing = signal<SendingDomain | null>(null);
   protected readonly busy = signal(false);
   protected readonly ago = (value: string) => timeAgo(value);
-  protected domain = '';
 
   constructor() {
     void this.load();
   }
 
-  protected purpose(value: string): string {
-    return PURPOSE[value] ?? value;
+  protected open(d: SendingDomain): void {
+    void this.router.navigate(['/domains', d.id]);
+  }
+
+  protected found(d: SendingDomain): number {
+    return d.records.filter((r) => r.ok).length;
   }
 
   protected async request(): Promise<void> {
@@ -160,32 +118,6 @@ export class DomainsPage {
       const { access } = await this.api.requestManagedAccess();
       this.access.set(access);
       this.toasts.show(access === 'approved' ? 'Envío de Relayo aprobado' : 'Solicitud enviada: te avisaremos al revisarla');
-    });
-  }
-
-  protected async add(): Promise<void> {
-    await this.run(async () => {
-      await this.api.addDomain(this.domain.trim());
-      this.domain = '';
-      await this.load();
-    });
-  }
-
-  protected async verify(d: SendingDomain): Promise<void> {
-    await this.run(async () => {
-      const updated = await this.api.verifyDomain(d.id);
-      this.toasts.show(updated.verified ? `${updated.domain} verificado` : 'Aún faltan registros: el DNS puede tardar unos minutos en propagarse');
-      await this.load();
-    });
-  }
-
-  protected async remove(): Promise<void> {
-    const d = this.removing();
-    if (!d) return;
-    await this.run(async () => {
-      await this.api.deleteDomain(d.id);
-      this.removing.set(null);
-      await this.load();
     });
   }
 

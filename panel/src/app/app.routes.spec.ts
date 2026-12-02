@@ -16,6 +16,20 @@ describe('panel routes', () => {
     expect(inShell.find((r) => r.path === 'templates/:ref')?.canDeactivate).toBeUndefined();
   });
 
+  it('gives keys, connections and domains their own pages, with the static routes before \":id\"', () => {
+    for (const section of ['keys', 'connections', 'domains']) {
+      for (const path of [section, `${section}/new`, `${section}/:id`]) expect(paths, path).toContain(path);
+      expect(paths.indexOf(`${section}/new`), section).toBeLessThan(paths.indexOf(`${section}/:id`));
+    }
+    expect(paths).toContain('connections/:id/edit');
+  });
+
+  it('asks before leaving a connection form with unsaved changes', () => {
+    for (const path of ['connections/new', 'connections/:id/edit']) {
+      expect(inShell.find((r) => r.path === path)?.canDeactivate?.length, path).toBe(1);
+    }
+  });
+
   it('keeps the existing detail route of messages', () => {
     expect(paths).toContain('messages/:id');
   });
