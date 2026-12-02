@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Project, Template } from '../domain.js';
 import type { SimStore } from '../store/store.js';
+import { check, fill, TemplateSyntaxError, variablesIn, type Variables } from './engine.js';
 
 /** A template problem, with the message for the API (422 for missing variables, 400 otherwise). */
 export class TemplateError extends Error {
@@ -13,58 +14,30 @@ export class TemplateError extends Error {
 }
 
 const ALIAS = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-/** `{{ name }}`, `{{ user.name }}`, and `{{{ html }}}` for values already in HTML. */
-const TAG = /\{\{(\{)?\s*([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*)\s*\}?\}\}/g;
 
-export type Variables = Record<string, unknown>;
+export { fill, type Variables } from './engine.js';
 
-/** The variable names a text uses, in order of first use. */
+/** The variable names a text uses, in order of first use (see `variablesIn`). */
 export function variablesOf(...texts: Array<string | undefined>): string[] {
-  const names = new Set<string>();
-  for (const text of texts) for (const match of (text ?? '').matchAll(TAG)) names.add(match[2]!);
-  return [...names];
-}
-
-function lookup(variables: Variables, path: string): unknown {
-  let value: unknown = variables;
-  for (const part of path.split('.')) {
-    if (value === null || typeof value !== 'object' || !Object.hasOwn(value, part)) return undefined;
-    value = (value as Record<string, unknown>)[part];
-  }
-  return value;
-}
-
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
-/**
- * Fills a text's variables. In HTML, values are escaped unless written with three braces. A variable with no
- * value is reported in `missing` rather than left empty: a half-filled email is worse than an error.
- */
-export function fill(text: string, variables: Variables, html = false, missing?: Set<string>): string {
-  return text.replace(TAG, (tag: string, raw: string | undefined, path: string) => {
-    const value = lookup(variables, path);
-    // Filled per recipient when a live email goes out.
-    if ((value === undefined || value === null) && path === 'unsubscribe_url') return tag;
-    if (value === undefined || value === null) {
-      missing?.add(path);
-      return '';
-    }
-    const string = typeof value === 'object' ? JSON.stringify(value) : String(value);
-    return html && !raw ? escapeHtml(string) : string;
-  });
+  return variablesIn(...texts);
 }
 
 function render(template: Template, variables: Variables): { rendered: RenderedEmail | RenderedSms; missing: Set<string> } {
   const missing = new Set<string>();
-  if (template.channel === 'sms') return { rendered: { body: fill(template.body ?? '', variables, false, missing) }, missing };
-  return {
-    rendered: {
-      subject: fill(template.subject ?? '', variables, false, missing),
-      ...(template.html && { html: fill(template.html, variables, true, missing) }),
-      ...(template.text && { text: fill(template.text, variables, false, missing) }),
-    },
-    missing,
-  };
+  try {
+    if (template.channel === 'sms') return { rendered: { body: fill(template.body ?? '', variables, false, missing) }, missing };
+    return {
+      rendered: {
+        subject: fill(template.subject ?? '', variables, false, missing),
+        ...(template.html && { html: fill(template.html, variables, true, missing) }),
+        ...(template.text && { text: fill(template.text, variables, false, missing) }),
+      },
+      missing,
+    };
+  } catch (error) {
+    if (error instanceof TemplateSyntaxError) throw new TemplateError(`La plantilla «${template.alias}» no se puede rellenar: ${error.message}`, 400);
+    throw error;
+  }
 }
 
 export interface RenderedEmail {
@@ -184,6 +157,12 @@ export class TemplatesService {
       if (value === undefined || value === null || value === '') return undefined;
       if (typeof value !== 'string') throw new TemplateError(`«${key}» debe ser texto`, 400);
       if (value.length > max) throw new TemplateError(`«${key}» puede tener hasta ${max} caracteres`, 400);
+      try {
+        check(value);
+      } catch (error) {
+        if (error instanceof TemplateSyntaxError) throw new TemplateError(`«${key}» tiene un error en sus bloques: ${error.message}`, 400);
+        throw error;
+      }
       return value;
     };
     if (channel === 'sms') {

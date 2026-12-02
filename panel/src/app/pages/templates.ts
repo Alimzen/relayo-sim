@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideCircleAlert, LucideFileText, LucideInfo, LucidePlus, LucideTrash, LucideTriangleAlert } from '@lucide/angular';
 import { Api } from '../core/api';
 import { timeAgo } from '../core/format';
+import { fill, variablesIn } from '../core/template-engine';
 import { checkEmail, defaultDesign, designText, readDesign, renderDesign, type EmailDesign } from '../core/email-design';
 import type { Template, TemplatePreview } from '../core/types';
 import { DesignEditor } from '../ui/design-editor';
@@ -22,8 +23,6 @@ type Draft = {
 };
 
 const EMPTY: Draft = { alias: '', name: '', channel: 'email', subject: '', html: '', text: '', body: '', design: null };
-/** Same syntax as the server: {{name}}, {{user.name}}, {{{raw}}}. */
-const TAG = /\{\{\{?\s*([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*)\s*\}?\}\}/g;
 
 /** Saved emails and SMS: edited here, sent with { template, variables }. */
 @Component({
@@ -48,8 +47,9 @@ const TAG = /\{\{\{?\s*([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*)\s*\}?\}\}/g;
         <div>
           <h1>Plantillas</h1>
           <p>
-            Correos y SMS guardados con variables <code>{{ example }}</code>. Envíalos con
-            <code>template</code> y <code>variables</code>, y cambia el contenido aquí sin desplegar tu aplicación.
+            Correos y SMS guardados con variables <code>{{ example }}</code>, condiciones <code>{{ condition }}</code> y listas
+            <code>{{ loop }}</code>. Envíalos con <code>template</code> y <code>variables</code>, y cambia el contenido aquí sin
+            desplegar tu aplicación.
           </p>
         </div>
         <button type="button" class="btn btn-primary" (click)="startNew()"><svg lucidePlus [size]="15"></svg>Nueva plantilla</button>
@@ -97,7 +97,12 @@ const TAG = /\{\{\{?\s*([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*)\s*\}?\}\}/g;
                   <div class="field">
                     <label for="t-html">HTML</label>
                     <textarea id="t-html" class="input textarea mono" name="html" rows="10" [(ngModel)]="draft.html" (ngModelChange)="refresh()"></textarea>
-                    <span class="hint">Las variables se escapan; usa <code>{{ raw }}</code> para insertar HTML tal cual.</span>
+                    <span class="hint">
+                      Las variables se escapan; usa <code>{{ raw }}</code> para insertar HTML tal cual. Para partes opcionales y listas:
+                      <code>{{ condition }}</code> (con <code>{{ otherwise }}</code>, comparaciones como <code>plan == 'pro'</code>,
+                      <code>and</code>, <code>or</code>, <code>not</code>) y <code>{{ loop }}</code> (con <code>{{ item }}</code>,
+                      <code>{{ position }}</code>).
+                    </span>
                   </div>
                   <div class="field">
                     <label for="t-text">Texto <span class="muted">(recomendado, para clientes sin HTML)</span></label>
@@ -120,6 +125,9 @@ const TAG = /\{\{\{?\s*([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*)\s*\}?\}\}/g;
           <section class="card">
             <header class="card-head"><h2>Vista previa</h2></header>
             <div class="card-body">
+              @if (syntaxError()) {
+                <p class="hint danger-text" role="alert">{{ syntaxError() }}</p>
+              }
               @if (variables().length) {
                 <div class="field">
                   <label for="t-vars">Valores de ejemplo</label>
@@ -226,6 +234,11 @@ export class TemplatesPage {
   private readonly toasts = inject(Toasts);
   protected readonly example = '{{nombre}}';
   protected readonly raw = '{{{html}}}';
+  protected readonly condition = '{{#if cliente.vip}}…{{/if}}';
+  protected readonly otherwise = '{{else}}';
+  protected readonly loop = '{{#each pedidos}}…{{/each}}';
+  protected readonly item = '{{producto}}';
+  protected readonly position = '{{@number}}';
   protected readonly templates = signal<Template[] | null>(null);
   protected readonly editing = signal<{ id?: string; alias: string } | null>(null);
   protected readonly removing = signal<Template | null>(null);
@@ -241,13 +254,11 @@ export class TemplatesPage {
   protected readonly variables = computed(() => {
     this.version();
     const d = this.draft;
-    const names = new Set<string>();
-    for (const text of [d.subject, d.html, d.text, d.body]) for (const m of text.matchAll(TAG)) names.add(m[1]!);
-    return [...names];
+    return variablesIn(d.subject, d.html, d.text, d.body);
   });
 
   /** Rendered in the browser with the same rules as the server, so the preview follows every keystroke. */
-  protected readonly preview = computed<TemplatePreview>(() => {
+  protected readonly preview = computed<TemplatePreview & { error?: string }>(() => {
     this.version();
     const d = this.draft;
     let values: Record<string, unknown> = {};
@@ -257,16 +268,25 @@ export class TemplatesPage {
       // the error is shown next to the field
     }
     const missing = new Set<string>();
-    const rendered =
-      d.channel === 'sms'
-        ? { body: fill(d.body, values, false, missing) }
-        : {
-            subject: fill(d.subject, values, false, missing),
-            ...(d.html && { html: fill(d.html, values, true, missing) }),
-            ...(d.text && { text: fill(d.text, values, false, missing) }),
-          };
-    return { rendered, missing: [...missing] };
+    // The sample starts with every variable empty, and the unsubscribe link is filled when a real email goes out.
+    const sample = { unsubscribe_url: '#', ...values };
+    const options = { emptyIsMissing: true };
+    try {
+      const rendered =
+        d.channel === 'sms'
+          ? { body: fill(d.body, sample, false, missing, options) }
+          : {
+              subject: fill(d.subject, sample, false, missing, options),
+              ...(d.html && { html: fill(d.html, sample, true, missing, options) }),
+              ...(d.text && { text: fill(d.text, sample, false, missing, options) }),
+            };
+      return { rendered, missing: [...missing] };
+    } catch (error) {
+      // A block half-typed: the message says what is wrong, and the last good preview is not kept.
+      return { rendered: {}, missing: [], error: error instanceof Error ? error.message : String(error) };
+    }
   });
+  protected readonly syntaxError = computed(() => this.preview().error ?? '');
   protected readonly rendered = computed(() => this.preview().rendered as { subject?: string; html?: string; text?: string; body?: string });
   protected readonly missing = computed(() => this.preview().missing);
   protected readonly checks = computed(() => {
@@ -402,27 +422,4 @@ export class TemplatesPage {
       this.toasts.error(error);
     }
   }
-}
-
-function lookup(values: Record<string, unknown>, path: string): unknown {
-  let value: unknown = values;
-  for (const part of path.split('.')) {
-    if (value === null || typeof value !== 'object' || !Object.hasOwn(value, part)) return undefined;
-    value = (value as Record<string, unknown>)[part];
-  }
-  return value;
-}
-
-function fill(text: string, values: Record<string, unknown>, html: boolean, missing: Set<string>): string {
-  return text.replace(/\{\{(\{)?\s*([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*)\s*\}?\}\}/g, (_, raw: string | undefined, path: string) => {
-    // Filled per recipient by Relayo when a real email goes out.
-    if (path === 'unsubscribe_url' && !lookup(values, path)) return '#';
-    const value = lookup(values, path);
-    if (value === undefined || value === null || value === '') {
-      missing.add(path);
-      return '';
-    }
-    const string = typeof value === 'object' ? JSON.stringify(value) : String(value);
-    return html && !raw ? string.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!) : string;
-  });
 }
