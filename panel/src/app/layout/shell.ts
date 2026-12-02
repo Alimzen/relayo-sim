@@ -157,6 +157,9 @@ const UPDATE_DISMISSED = 'relayo-sim.update-dismissed';
           @if (session.user()?.admin) {
             <p class="nav-section">Plataforma</p>
             <a class="nav-link" routerLink="/admin" routerLinkActive="active"><svg lucideShieldCheck [size]="16"></svg>Administración</a>
+            @if (version(); as info) {
+              <p class="nav-version" [attr.title]="info.commit ? 'Commit ' + info.commit.slice(0, 7) : null">Relayo Sim v{{ info.current }}</p>
+            }
           }
         </nav>
 
@@ -295,7 +298,8 @@ export class Shell {
   protected readonly created = signal<string | null>(null);
   protected newName = '';
   protected claimKey = '';
-  private readonly version = signal<VersionInfo | null>(null);
+  /** What the server runs and, when known, the newest release: for platform admins only. */
+  protected readonly version = signal<VersionInfo | null>(null);
   private readonly dismissed = signal(readDismissed());
   /** For platform admins: a newer release than the one running, until they hide that one. */
   protected readonly update = computed(() => {

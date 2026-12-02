@@ -625,6 +625,12 @@ pre {
   padding: 14px 10px 4px;
 }
 
+.nav-version {
+  padding: 4px 10px 0;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
 .nav-link {
   display: flex;
   align-items: center;
