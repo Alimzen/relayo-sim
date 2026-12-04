@@ -1,0 +1,52 @@
+[package]
+name = "relayo-server"
+version = "0.1.2"
+edition = "2024"
+rust-version = "1.93"
+publish = false
+
+[dependencies]
+argon2 = "0.6.0"
+axum = "0.8.9"
+base64 = "0.23.1"
+chrono = { version = "0.4.45", features = ["serde"] }
+dotenvy = "0.15.7"
+getrandom = "0.4.3"
+scrypt = "0.12.0"
+secrecy = "0.10.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.3"
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "chrono", "json", "macros"] }
+subtle = "2.6.1"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal", "net"] }
+tower-http = { version = "0.7.1", features = ["limit", "timeout", "set-header", "trace"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+unicode-normalization = "0.1.26"
+url = "2.5.9"
+uuid = { version = "1.29.3", features = ["v4"] }
+zeroize = "1.9.2"
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }
+uuid = { version = "1.29.3", features = ["v4"] }
+
+# Crypto and the database driver are slow unoptimized: this keeps `cargo test` and `cargo run` quick (a login hashes).
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "warn"
